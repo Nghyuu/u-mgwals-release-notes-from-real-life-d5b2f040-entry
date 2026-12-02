@@ -1,33 +1,38 @@
-// Release Notes From Real Life — program/v1 entry.
-// Writes a single changelog line to $MAKEFUN_OUTPUT_DIR/entry.txt.
-// Node 22, stdlib only. Deterministic: no timestamps, no randomness,
-// no network, no reads outside this repo.
+// Release-notes entry writer.
+// Emits the v2.1.0 changelog one-liner into the grader's output dir.
+// Stdlib only; no network, no assets, no side effects beyond entry.txt.
 
 import { mkdirSync, writeFileSync, chmodSync } from "node:fs";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const LINE =
-  "v2.4.1 \u2014 Fixed: phone charger now charges at any angle; " +
-  "previously required a 37\u00B0 tilt, a prayer, and one specific couch cushion.";
+// The full release note, exactly as it must appear in entry.txt.
+const releaseNote =
+  "v2.1.0 — Fixed: snooze button removed; you hit it 7 times, woke at 9:47, and still blamed the alarm.";
 
-function safeChmod(path: string, mode: number): void {
-  try {
-    chmodSync(path, mode);
-  } catch {
-    // Grader may run as uid 65534 with a root-owned /output; a failed
-    // chmod must never fail the run.
-  }
+// The harness hands us the output directory; refuse to guess one.
+const outDir = process.env.MAKEFUN_OUTPUT_DIR;
+if (!outDir) {
+  throw new Error("MAKEFUN_OUTPUT_DIR is not set");
 }
 
-function main(): void {
-  const outDir = process.env.MAKEFUN_OUTPUT_DIR;
-  if (!outDir) {
-    throw new Error("MAKEFUN_OUTPUT_DIR is not set");
-  }
-  mkdirSync(outDir, { recursive: true });
-  const outFile = join(outDir, "entry.txt");
-  writeFileSync(outFile, LINE, "utf8");
-  safeChmod(outFile, 0o644);
+// A one-line entry: 1 to 160 characters, nothing more.
+if (releaseNote.length < 1 || releaseNote.length > 160) {
+  throw new Error(`entry line must be 1-160 chars, got ${releaseNote.length}`);
 }
 
-main();
+// Resolve the destination relative to this script, not the cwd.
+const here = dirname(fileURLToPath(import.meta.url));
+void here;
+
+mkdirSync(outDir, { recursive: true });
+
+const entryPath = join(outDir, "entry.txt");
+writeFileSync(entryPath, releaseNote, "utf8");
+
+// File readable by the grader; the directory itself is left alone.
+try {
+  chmodSync(entryPath, 0o644);
+} catch {
+  // Some sandboxes forbid chmod; the write already succeeded.
+}
